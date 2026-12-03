@@ -128,6 +128,20 @@ h1{font-size:26px;margin:0;font-weight:700;text-wrap:balance}
 .vl p{grid-column:1/-1;margin:0;color:var(--sub)}
 .vl small{color:var(--mute)}
 .srow2 .v{text-align:right}
+.gt{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);right:max(12px,env(safe-area-inset-right,0px));z-index:25;display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--line);border-radius:20px;padding:5px 12px;font-weight:700;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.12);font-family:var(--num)}
+.gt .r{color:var(--up)}.gt .g{color:var(--ok)}
+.gt i{width:1.5px;height:14px;background:var(--line)}
+.addbox{display:flex;flex-wrap:wrap;gap:8px;padding:10px}
+.addbox .alt small{color:var(--mute);font-weight:400}
+.addbox .mini{flex-basis:100%;text-align:center}
+.rmx{font-size:13px;font-weight:700;color:var(--mute);padding:8px 14px;border-top:1.5px solid var(--line);text-align:left;width:100%}
+.two{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.two .big{padding:16px 8px}
+.sumc{padding:14px 16px;display:grid;gap:8px;background:var(--ok-soft);border-color:var(--ok)}
+.sumc>b{color:var(--ok);font-size:17px}
+.sumg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:13px;color:var(--sub)}
+.sumg b{display:block;font-size:22px;color:var(--ink)}
+.sumc small{font-size:12px;color:var(--sub)}
 .coach{display:flex;gap:10px;align-items:flex-start;background:var(--acc-soft);border-radius:14px;padding:12px 14px;font-size:15px}
 .coach b{flex:none;background:var(--acc);color:var(--acc-ink);border-radius:8px;padding:1px 8px;font-size:13px;margin-top:1px}
 .dots{display:flex;gap:4px}
@@ -243,6 +257,7 @@ nav svg{width:28px;height:28px}
 </head><body>
 <main id="app"></main>
 <nav id="tabs"></nav>
+<button id="gt" class="gt" data-act="gtap" hidden></button>
 <div id="toast" class="toast" hidden></div>
 
 <script>
@@ -261,9 +276,10 @@ const daysAgo=s=>Math.round((tOf(TODAY)-tOf(s))/864e5);
 
 /* ===== バージョン =====
    アプリを直したら APP_VERSION と CHANGES を更新する。GAS_NEED＝このアプリが必要とするGASの版 */
-const APP_VERSION='1.5';
+const APP_VERSION='1.6';
 const GAS_LATEST=3,GAS_NEED=2;
 const CHANGES=[
+  ['1.6','2026-12-03','どの画面でも休憩タイマーを表示、ジムは必須の種目に自由に追加、つづけるは直前の種目へ、終えるボタン、ダンベルRDL、ジムの器具の重さ（ダンベル・シーテッドロー・レッグプレス・ラットプルダウン）',''],
   ['1.5','2026-12-02','重さや回数を変えても、画面のスクロール位置が上に戻らないように修正',''],
   ['1.4','2026-12-02','バージョン表示と、公開中の最新版・GASの版の確認を追加','任意（v3にすると版が表示されます）'],
   ['1.3','2026-10-27','前後の種目ボタン、右スワイプで一覧へ、種目が終わっても自動で進まない、代わりの種目をアイコンで表示、バレーボール、筋力スコア、体重・体脂肪率の記録','必要（v2：体組成シート）'],
@@ -320,6 +336,7 @@ const PICT={
   splitrdl: hd(37,15)+pa('M33 19 L18 22 L19 32 L18 43 M18 22 L4 17')+pa('M31 20 L30 31')+`<rect class="eqf" x="27" y="31" width="6" height="7" rx="1.5"/>`+gnd(45),
   chestpress: pa('M8 34 H20 M14 34 V43 M8 34 V10','gr')+hd(14,11)+pa('M13 16 V32 H26 L28 42')+pa('M14 21 H27')+pa('M29 13 V29','eq'),
   dbrow: pa('M26 30 H44 M30 30 V42 M42 30 V42','gr')+hd(38,14)+pa('M34 18 L16 21 L14 42')+pa('M32 19 L33 30')+pa('M24 20 L21 26 L23 30')+`<rect class="eqf" x="19" y="30" width="7" height="6" rx="1.5"/>`+gnd(),
+  dbrdl: hd(35,13)+pa('M31 17 L15 22 L18 32 L17 42')+pa('M29 18 L28 30')+`<rect class="eqf" x="24.5" y="30" width="7" height="7" rx="1.5"/>`+gnd(),
   bbrow: hd(35,13)+pa('M31 17 L15 24 L19 33 L18 42')+pa('M28 19 L27 26')+pa('M17 29 H38','eq')+`<circle class="eqf" cx="27" cy="29" r="5"/>`+pa('M42 34 V22 M39 25 L42 22 L45 25','eq')+gnd(),
   pushup: hd(40,25)+pa('M36 27 L10 37')+pa('M34 28 L29 33 L33 39')+gnd(41),
   warm: hd(22,10)+pa('M22 15 V28 L32 32 V42 M22 28 L10 42')+pa('M22 17 L30 5 M22 17 L27 28')+gnd(),
@@ -339,6 +356,7 @@ const EX={
   frontlunge:{name:'フロント・ランジ',eq:'dumbbell',rep:[8,12],goal:10,step:1,inc:1,start:12,f:0.4,tips:['重さは片手分','前めに重心を置くと、着地で腰が反らない']},
   legpress:{name:'レッグプレス',eq:'machine',rep:[8,12],goal:10,step:2.5,inc:2.5,start:50,f:1.6,tips:['くるぶしがよく曲がる位置でセット','押すと前もも、耐えると裏もも','足を膝より上に置くと裏ももに効く']},
   splitrdl:{name:'スプリット・RDL',eq:'dumbbell',rep:[8,12],goal:10,step:1,inc:1,start:5,f:0.25,tips:['重さは片手分','前脚に体重を乗せ、お尻を引く']},
+  dbrdl:{name:'ダンベル・RDL',eq:'dumbbell',rep:[8,12],goal:10,step:1,inc:1,start:10,f:0.4,tips:['重さは片手分','ダンベルは太ももの前をすべらせるように','お尻を引いて、もも裏を伸ばす']},
   rdl:{name:'ルーマニアン・デッドリフト',eq:'barbell',rep:[8,12],goal:10,step:2.5,inc:2.5,start:25,f:1,tips:['とにかくお尻を引いて、もも裏を伸ばす','膝は軽く力を抜く程度','膝が内側に入らないように']},
   latlunge:{name:'ラテラル・ランジ',eq:'body',rep:[8,12],goal:10,unit:'回（左右）',tips:['腰が流れないように','伸ばした脚の側の腰が内側に入らないように']},
   calf:{name:'カーフレイズ＆ニーアップ',eq:'body',rep:[15,20],unit:'回（左右）',tips:['片脚で行う']},
@@ -360,10 +378,10 @@ const EX={
   posrot:{name:'ひねり（POS）',eq:'body',rep:[10,15],unit:'回（左右）',tips:[]},
   aosrot:{name:'ひねり（AOS）',eq:'body',rep:[10,15],unit:'回（左右）',tips:[]},
 };
-const PK={pushup:'pushup',bbrow:'bbrow',frontlunge:'frontlunge',legpress:'legpress',splitrdl:'splitrdl',chestpress:'chestpress',dbrow:'dbrow',squat:'squat',rdl:'rdl',latlunge:'latlunge',calf:'calf',dbbench:'dbbench',dbshoulder:'dbshoulder',row:'row',latpull:'latpull',cuff:'cuff',sqjump:'sqjump',thruster:'thruster',burpee:'burpee',fbridge:'fbridge',lbridge:'lbridge',bbridge:'bbridge',posrot:'posrot',aosrot:'aosrot'};
+const PK={dbrdl:'dbrdl',pushup:'pushup',bbrow:'bbrow',frontlunge:'frontlunge',legpress:'legpress',splitrdl:'splitrdl',chestpress:'chestpress',dbrow:'dbrow',squat:'squat',rdl:'rdl',latlunge:'latlunge',calf:'calf',dbbench:'dbbench',dbshoulder:'dbshoulder',row:'row',latpull:'latpull',cuff:'cuff',sqjump:'sqjump',thruster:'thruster',burpee:'burpee',fbridge:'fbridge',lbridge:'lbridge',bbridge:'bbridge',posrot:'posrot',aosrot:'aosrot'};
 
 /* ===== 種目の枠（器具が空いていなければ代わりに替えられる。f＝換算の目安） ===== */
-const SLOTS={knee:{l:'しゃがむ',opts:['squat','legpress','frontlunge']},hinge:{l:'お尻・もも裏',opts:['rdl','splitrdl']},
+const SLOTS={knee:{l:'しゃがむ',opts:['squat','legpress','frontlunge']},hinge:{l:'お尻・もも裏',opts:['rdl','dbrdl']},
   push:{l:'胸で押す',opts:['dbbench','chestpress']},hpull:{l:'背中で水平に引く',opts:['bbrow','row','dbrow']}};
 const slotOf=k=>SLOTS[k]||{l:'',opts:[k]};
 /* ===== トレーナー目線の2段階メニュー ===== */
@@ -375,6 +393,10 @@ const MENUS={
     min:{why:'器具なし。脚・胸・体幹を1種目ずつ。疲れていてもこれだけは',items:[['sqjump',2],['pushup',2],['fbridge',2]]},
     full:{why:'器具なし。元気な日は体幹を前・横・後ろ・ひねりまで全部',items:[['sqjump',3],['pushup',3],['burpee',3],['fbridge',3],['lbridge',2],['bbridge',3],['posrot',2],['aosrot',2]]}},
 };
+/* 必須（ミニマム）に足せる種目。FULL＝トレーナーおすすめのフル */
+const ADDS={gym:[['latpull',3],['dbshoulder',3],['latlunge',2],['cuff',2],['fbridge',2],['calf',2]],
+  home:[['burpee',3],['lbridge',2],['bbridge',3],['posrot',2],['aosrot',2]]};
+const FULLADD={gym:['latpull','dbshoulder','latlunge'],home:['burpee','lbridge','bbridge','posrot','aosrot']};
 const WARM={min:['グレイテスト・ストレッチ','キャットドッグ','スパイダー・ストレッチ'],full:['グレイテスト・ストレッチ','スパイダー・ストレッチ','バックライン・ストレッチ','キャットドッグ','チェストストレッチ','ラテラルライン・ストレッチ']};
 // 週の予定（トレーニングプログラム 2025.1.31 の表をもとにした仮の割り当て）
 const WEEK={1:{m:'rest',l:'休み'},2:{m:'cardio',l:'ランニング'},3:{m:'home',l:'自宅（できたら）'},4:{m:'rest',l:'休み'},5:{m:'gym',l:'ジム'},6:{m:'cardio',l:'ランニング'},0:{m:'rest',l:'予備日'}};
@@ -409,11 +431,25 @@ DB.settings={...seed().settings,...DB.settings};
 DB.dels=DB.dels||{s:[],c:[]};DB.sync=DB.sync||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB));}catch(e){}};
 
+/* ===== ジムの器具の重さの段階（確認済みの値。それより上は同じ間隔で続くと仮定） ===== */
+function ladder(list,upStep,upTo){const a=list.slice();while(a.at(-1)<upTo)a.push(Math.round((a.at(-1)+upStep)*10)/10);return a;}
+const LADDER={
+  dumbbell:ladder([1,2,3,4,5,6,7,8,9,10,12,14,16,18,20],4,60),      // 1〜10は1kg、10〜20は2kg、20からは4kgごと
+  row:ladder([15.5,18,20.5,23,25.5,28,30.5,33,35.5,38],2.5,60),      // シーテッドロー
+  legpress:ladder([38,43,48,53,58,68,78,88,98,108],10,200),          // レッグプレス
+  latpull:ladder([2,4.5,7,9.5,12,14.5,17,19.5,22,27,32,37,42,47,52],5,90), // ラットプルダウン
+};
+const CONFIRMED={row:38,legpress:108,latpull:52};
+const ladOf=id=>{const e=EX[id];if(!e)return null;if(LADDER[id])return LADDER[id];if(e.eq==='dumbbell')return LADDER.dumbbell;return null;};
+function ladNear(L,v){let b=L[0];for(const x of L){if(Math.abs(x-v)<Math.abs(b-v)-1e-9)b=x;}return b;}
+function ladFloor(L,v){let b=L[0];for(const x of L){if(x<=v+1e-9)b=x;}return b;}
+function ladStep(L,v,n){let i=L.indexOf(ladNear(L,v));i=Math.max(0,Math.min(L.length-1,i+n));return L[i];}
 /* ===== 重さの計算 ===== */
 const collarKg=()=>DB.settings.useCollar?DB.settings.collar:0;
 function snap2(id,v){
   const e=EX[id];
   if(e.eq==='barbell'){const base=DB.settings.bar+2*collarKg();const side=Math.max(0,Math.floor(((v-base)/2)/1.25+1e-6)*1.25);return Math.round((base+2*side)*100)/100;}
+  const L=ladOf(id);if(L)return ladNear(L,v);
   return Math.max(0,Math.round(v/(e.step||1))*(e.step||1));
 }
 function platesFor(total){
@@ -450,11 +486,11 @@ function nextTarget(id){
     // 10回が目標。全セット12回以上＝余裕 → 2段階アップ／全セット10回以上 → 1段階アップ／それ以外 → 据え置き
     const g=e.goal;
     // 上げ幅は最大10%まで（ただし最小は1段階）。軽い重さで2段階上げると急すぎるため
-    if(heavyEnough&&reps.every(r=>r>=hi)&&base+2*e.inc<=base*1.1+1e-6){const k=snap2(id,base+2*e.inc);return {kg:k,reps:g,note:'up',delta:k-base,big:true};}
-    if(heavyEnough&&reps.every(r=>r>=g)){const k=snap2(id,base+e.inc);return {kg:k,reps:g,note:'up',delta:k-base};}
+    if(heavyEnough&&reps.every(r=>r>=hi)&&upKg(id,base,2)<=base*1.1+1e-6){const k=upKg(id,base,2);return {kg:k,reps:g,note:'up',delta:k-base,big:true};}
+    if(heavyEnough&&reps.every(r=>r>=g)){const k=upKg(id,base,1);return {kg:k,reps:g,note:'up',delta:k-base};}
     const fail=it=>it.sets.some(s=>s.reps<lo);
-    if(fail(it)&&h[1]&&fail(h[1].it)){const k=snap2(id,base*0.9);return {kg:k,reps:g,note:'down',delta:k-base};}
-    return {kg:base,reps:g,note:null};
+    if(fail(it)&&h[1]&&fail(h[1].it)){const k=downKg(id,base);return {kg:k,reps:g,note:'down',delta:k-base};}
+    return {kg:snap2(id,base),reps:g,note:null};
   }
   if(heavyEnough&&reps.every(r=>r>=hi)) return {kg:snap2(id,base+e.inc),reps:lo,note:'up',delta:snap2(id,base+e.inc)-base};
   const fail=it=>it.sets.some(s=>s.reps<lo);
@@ -471,7 +507,9 @@ function ratio(src,dst){
   if(a&&b) return best(b.it)/best(a.it);
   return (EX[dst].f||1)/(EX[src].f||1);
 }
-function snapDown(id,v){const e=EX[id];if(e.eq==='barbell')return snap2(id,v);const st=e.step||1;return Math.max(0,Math.floor(v/st+1e-6)*st);}
+function upKg(id,base,n){const L=ladOf(id);if(L)return ladStep(L,base,n);return snap2(id,base+n*EX[id].inc);}
+function downKg(id,base){const L=ladOf(id);if(L){const v=ladFloor(L,base*0.9);return v<base?v:ladStep(L,base,-1);}return snap2(id,base*0.9);}
+function snapDown(id,v){const e=EX[id];if(e.eq==='barbell')return snap2(id,v);const L=ladOf(id);if(L)return ladFloor(L,v);const st=e.step||1;return Math.max(0,Math.floor(v/st+1e-6)*st);}
 function targetFor(slot,id){
   const opts=slotOf(slot).opts;
   const recs=opts.flatMap(o=>{const h=history(o)[0];return h?[{o,...h}]:[];}).sort((a,b)=>a.date<b.date?1:-1);
@@ -487,9 +525,11 @@ function weekStart(s){const t=new Date(tOf(s));const k=(t.getDay()+6)%7;t.setDat
 function weekRuns(off=0){const t=new Date(tOf(weekStart(TODAY)));t.setDate(t.getDate()-7*off);const w=iso(t);return DB.cardio.filter(c=>weekStart(c.date)===w);}
 /* ===== 時間の見積もり（実測：バーベル3種目×3セット＝20分 → 1セット約2.2分） ===== */
 const SETMIN={barbell:2.2,dumbbell:1.8,machine:1.8,body:1.5};
-function estMin(mode,level,withOpt){
-  const its=MENUS[mode][level].items.filter(x=>withOpt||!x[2]);
-  return Math.round((level==='full'?5:3)+its.reduce((a,[slot,n])=>a+n*SETMIN[EX[(DB.choice||{})[slot]||slotOf(slot).opts[0]].eq],0));
+function itemMin(slot,n){const ch=(DB.choice||{})[slot],o=slotOf(slot).opts,id=o.includes(ch)?ch:o[0];return n*SETMIN[EX[id].eq];}
+function estMin(mode,added){
+  const req=MENUS[mode].min.items.reduce((a,[k,n])=>a+itemMin(k,n),0);
+  const add=(added||[]).reduce((a,k)=>{const x=ADDS[mode].find(y=>y[0]===k);return a+(x?itemMin(k,x[1]):0);},0);
+  return Math.round((added&&added.length?5:3)+req+add);
 }
 const isBB=it=>EX[it.ex].eq==='barbell';
 function bbLeft(){const d=D();if(!d.bbStart)return null;return DB.settings.bbLimit*60-(Date.now()-d.bbStart)/1000;}
@@ -503,29 +543,31 @@ function restSec(it){
 const mmss=sec=>{sec=Math.max(0,Math.round(sec));return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');};
 /* ===== 今日の下書き ===== */
 const dow=new Date().getDay();
-function buildDraft(mode,level,prev){
+function buildDraft(mode,prev){
   const store=prev&&prev.store?prev.store:{};
-  const d={date:TODAY,mode,level,warm:prev?prev.warm:false,items:[],store,cardio:prev?prev.cardio:null,bbStart:prev?prev.bbStart:0,t0:prev?prev.t0:0};
+  const addedBy=prev&&prev.addedBy?prev.addedBy:{gym:[],home:[]};
+  const d={date:TODAY,mode,warm:prev?prev.warm:false,items:[],store,addedBy,cardio:prev?prev.cardio:null,bbStart:prev?prev.bbStart:0,t0:prev?prev.t0:0,
+    lastEx:prev?prev.lastEx:null,finished:prev?prev.finished:false,endAt:prev?prev.endAt:0};
   if(mode==='gym'||mode==='home'){
-    const pool=store[mode]||[];
-    d.items=MENUS[mode][level].items.map(([slot,n,opt])=>{
+    const pool=store[mode]||[],added=addedBy[mode]||[];
+    d.level=added.length?'full':'min';
+    const list=MENUS[mode].min.items.map(x=>[x[0],x[1],false]).concat(added.map(k=>{const x=ADDS[mode].find(y=>y[0]===k);return x?[x[0],x[1],true]:null;}).filter(Boolean));
+    d.items=list.map(([slot,n,add])=>{
       const old=pool.find(i=>(i.slot||i.ex)===slot);
-      const id=old?old.ex:((DB.choice||{})[slot]||slotOf(slot).opts[0]);
+      const ch=(DB.choice||{})[slot],id=old?old.ex:(slotOf(slot).opts.includes(ch)?ch:slotOf(slot).opts[0]);
       const t=old?old.tgt:targetFor(slot,id);
       const sets=Array.from({length:n},(_,j)=>old&&old.sets[j]?old.sets[j]:{kg:t.kg,reps:t.reps,sec:t.sec||0,done:false});
-      return {slot,ex:id,tgt:t,sets,opt:!!opt};
+      return {slot,ex:id,tgt:t,sets,add};
     });
-    if(mode==='gym'){const rank=it=>it.opt?2:(isBB(it)?0:1);d.items.sort((a,b)=>rank(a)-rank(b));}
-    // ミニマム⇔フルを切り替えても、やった分は残す
-    pool.forEach(o=>{if(!d.items.some(i=>i.slot===o.slot)&&o.sets.some(x=>x.done))d.items.push(o);});
+    if(mode==='gym'){const rank=it=>it.add?2:(isBB(it)?0:1);d.items.sort((a,b)=>rank(a)-rank(b));}
     store[mode]=d.items;
   }
   if(!d.cardio) d.cardio={type:'jog',min:30,km:5,hr:'',saved:false};
   return d;
 }
 if(!DB.draft||DB.draft.date!==TODAY){
-  const m=WEEK[dow].m;DB.draft=buildDraft(m==='rest'?'gym':m,'min',null);
-}
+  const m=WEEK[dow].m;DB.draft=buildDraft(m==='rest'?'gym':m,null);
+}else if(!DB.draft.addedBy){DB.draft.addedBy={gym:[],home:[]};}
 if(DB.draft.store&&DB.draft.store[DB.draft.mode]) DB.draft.items=DB.draft.store[DB.draft.mode];
 const ui={tab:'today',focus:null,cur:0,tips:false,open:null,restEnd:0};
 const D=()=>DB.draft;
@@ -609,6 +651,7 @@ function render(){
   if(keepY)window.scrollTo(0,Math.min(keepY,document.documentElement.scrollHeight-innerHeight));
   wake(ui.tab==='today'&&ui.focus!==null);
   if(!$('#toast').hidden)placeToast();
+  updPill();
 }
 const unitOf=e=>e.eq==='body'?(e.unit||'回'):'回';
 function tgtText(it){const e=EX[it.ex];if(e.time)return `<span class="n">${it.tgt.sec}</span>秒${e.sides?'（左右）':''} × ${it.sets.length}`;return e.eq==='body'?`${it.tgt.reps}${unitOf(e)} × ${it.sets.length}`:`<span class="n">${kg(it.tgt.kg)}</span>kg × <span class="n">${it.tgt.reps}</span>回 × ${it.sets.length}`;}
@@ -628,29 +671,40 @@ function vToday(){
   if(d.mode!=='cardio'){const c=coach(d);if(c)h+=`<div class="coach"><b>コーチ</b><span>${esc(c)}</span></div>`;}
   h+=`<div class="seg">${[['gym','ジム'],['home','自宅'],['cardio','有酸素']].map(([k,l])=>`<button class="${d.mode===k?'on':''}" data-act="mode" data-k="${k}">${l}</button>`).join('')}</div>`;
   if(d.mode==='cardio') return h+vCardio();
-  const M=MENUS[d.mode];
-  h+=`<div class="seg">${['min','full'].map(k=>`<button class="${d.level===k?'on':''}" data-act="level" data-k="${k}">${k==='min'?'ミニマム':'フル'}<small>${M[k].items.filter(x=>!x[2]).length}種目・約${estMin(d.mode,k,false)}分</small></button>`).join('')}</div>
-      <p class="why">${esc(M[d.level].why)}</p>`;
-
-  const wn=WARM[d.level];
+  const M=MENUS[d.mode],added=d.addedBy[d.mode]||[];
+  if(d.finished) h+=summaryCard(d);
+  h+=`<p class="why">${esc(M.min.why)}</p>`;
+  const wn=WARM[added.length?'full':'min'];
   h+=`<div class="list"><button class="card exrow ${d.warm?'done':''}" data-act="warm"><span class="ico">${pict('warm')}</span>
       <span><span class="nm">ウォームアップ</span><span class="tg">${wn.length}種のストレッチ</span></span><span class="check ${d.warm?'on':''}">✓</span></button>`;
-  if(d.t0) h=h.replace('<h1>',`<div class="elap" id="elap"></div><h1>`);
-  const grp=it=>it.opt?'opt':(d.mode==='gym'&&isBB(it)?'bb':'oth');
-  const GL={bb:`バーベル枠　${DB.settings.bbLimit}分`,oth:'そのほか',opt:`時間が余ったら（＋約${estMin(d.mode,d.level,true)-estMin(d.mode,d.level,false)}分）`};
+  if(d.t0&&!d.finished) h=h.replace('<h1>',`<div class="elap" id="elap"></div><h1>`);
+  const grp=it=>it.add?'add':(d.mode==='gym'&&isBB(it)?'bb':'req');
+  const GL={bb:`バーベル枠　${DB.settings.bbLimit}分`,req:d.mode==='gym'?'必須（そのほか）':'必須',add:'追加した種目'};
   let lastG='';
   h+=d.items.map((it,i)=>{const e=EX[it.ex],dn=it.sets.filter(s=>s.done).length,sw=canSwap(it),g=grp(it);
-    const head=(d.mode==='gym'||g==='opt')&&g!==lastG?`<div class="sec">${GL[g]}</div>`:'';lastG=g;
+    const head=g!==lastG?`<div class="sec">${GL[g]}</div>`:'';lastG=g;
     return head+`<div class="card exrow2 ${dn===it.sets.length?'done':''}">
       <button class="exrow" data-act="focus" data-i="${i}"><span class="ico">${pict(PK[it.ex])}</span><span style="min-width:0"><span class="nm">${esc(e.name)}</span><span class="tg">${tgtText(it)} ${noteChip(it.tgt)}</span></span>
       <span class="dots">${it.sets.map(s=>`<i class="${s.done?'on':''}"></i>`).join('')}</span></button>
-      ${sw?swapChips(it,i):''}</div>`;}).join('')+'</div>';
-  const allDone=d.items.filter(it=>!it.opt).every(it=>it.sets.every(s=>s.done));
-  if(allDone) h+=`<div class="done-banner">おつかれさまでした。記録は保存済みです${d.items.some(x=>x.opt&&x.sets.some(y=>!y.done))?'<br><span style="font-weight:400">時間があれば追加の種目もどうぞ</span>':''}</div>`;
-  else{const started=d.items.some(it=>it.sets.some(s=>s.done));h+=`<div class="spacer" style="height:76px"></div><div class="dock slim"><button class="big" data-act="start">${started?'つづける':'はじめる'}</button></div>`;}
+      ${sw?swapChips(it,i):''}${it.add&&!dn?`<button class="rmx" data-act="rmex" data-k="${it.slot}">× 外す</button>`:''}</div>`;}).join('')+'</div>';
+  const cand=ADDS[d.mode].filter(([k])=>!added.includes(k));
+  h+=`<div class="sec">種目を追加　<span style="font-weight:400">合計 約${estMin(d.mode,added)}分（上限60分）</span></div>`;
+  if(cand.length) h+=`<div class="card addbox">${cand.map(([k,n])=>{const ch=(DB.choice||{})[k],o=slotOf(k).opts,id=o.includes(ch)?ch:o[0];return `<button class="alt" data-act="addex" data-k="${k}">${pict(PK[id])}<span>${esc(EX[id].name)}<small> ＋${Math.round(itemMin(k,n))}分</small></span></button>`;}).join('')}
+    ${FULLADD[d.mode].some(k=>!added.includes(k))?`<button class="mini" data-act="addfull">おすすめのフルにする</button>`:''}</div>`;
+  else h+=`<p class="note">追加できる種目はすべて入っています</p>`;
+  const allDone=d.items.every(it=>it.sets.every(s=>s.done)),started=d.items.some(it=>it.sets.some(s=>s.done));
+  if(d.finished){h+=`<div class="spacer" style="height:76px"></div><div class="dock slim"><button class="big ghost" data-act="resume">再開する</button></div>`;}
+  else if(allDone) h+=`<div class="done-banner">全種目できました</div><div class="spacer" style="height:76px"></div><div class="dock slim"><button class="big ok" data-act="finish">トレーニングを終える</button></div>`;
+  else h+=`<div class="spacer" style="height:76px"></div><div class="dock slim"><div class="two">${started?`<button class="big ghost" data-act="finish">終える</button>`:''}<button class="big" data-act="start">${started?'つづける':'はじめる'}</button></div></div>`;
   return h;
 }
 
+function summaryCard(d){
+  const done=d.items.filter(x=>x.sets.some(y=>y.done)),sets=done.reduce((a,x)=>a+x.sets.filter(y=>y.done).length,0);
+  const vol=done.reduce((a,x)=>a+x.sets.filter(y=>y.done).reduce((b,y)=>b+(y.kg||0)*(y.reps||0),0),0);
+  const min=d.t0&&d.endAt?Math.round((d.endAt-d.t0)/60000):0;
+  return `<div class="card sumc"><b>今日のトレーニング完了</b><div class="sumg"><span><b class="n">${min||'—'}</b>分</span><span><b class="n">${done.length}</b>種目</span><span><b class="n">${sets}</b>セット</span><span><b class="n">${Math.round(vol).toLocaleString()}</b>kg</span></div><small>総挙上量（重さ×回数の合計）。記録はスプレッドシートにも送ります</small></div>`;
+}
 /* ---- 種目に集中する画面 ---- */
 function barSVG(plates){
   const H=124,cy=H/2;let x=58;const p=[];
@@ -686,7 +740,7 @@ function vFocus(){
   const fin=it.sets.every(x=>x.done)&&!ui.edit;
   h+=`<div class="dock" id="dock"><div class="dk1"><b>${fin?'この種目は完了':`セット ${j+1} / ${it.sets.length}`}</b>${rest||top}</div>`;
   if(fin){
-    const left=d.items.filter(x=>!x.opt&&x.sets.some(y=>!y.done)).length;
+    const left=d.items.filter(x=>x.sets.some(y=>!y.done)).length;
     h+=`<div class="fin"><span class="check on">✓</span><span>${it.sets.map(x=>fmt(x)).join('、')}<br><small>${left?`残り ${left} 種目`:'今日のメニューはすべて完了'}${'　直すときはセットをタップ'}</small></span></div>`;
     if(!nx) h+=`<button class="big" data-act="back">一覧に戻る</button>`;
   } else if(isT){
@@ -845,7 +899,7 @@ function swapChips(it,i){return `<div class="alts"><span class="alts-l">⇄ 替�
 function nextOpt(it){const o=slotOf(it.slot).opts;return o[(o.indexOf(it.ex)+1)%o.length];}
 function canSwap(it){return slotOf(it.slot).opts.length>1&&!it.sets.some(s=>s.done);}
 function coach(d){
-  if(d.mode==='gym'&&d.level==='full'&&estMin('gym','full',true)>60) return '追加種目まで入れると60分を超えます。時間が余ったら分は省いてOK';
+  if(d.mode==='gym'&&estMin('gym',d.addedBy.gym)>60) return '追加した種目で60分を超えます。時間がなければ最後の種目は省いてOK';
   const last=DB.sessions.filter(s=>s.date<TODAY&&(s.mode==='gym'||s.mode==='home')).sort((a,b)=>a.date<b.date?1:-1)[0];
   if(last&&daysAgo(last.date)<2) return '前回から48時間たっていません。今日はミニマムで、重さは据え置きがおすすめ';
   const ups=d.items.filter(i=>i.tgt.note==='up');
@@ -891,21 +945,34 @@ function completeSet(){
   const label=EX[it.ex].time?`${s.sec}秒`:EX[it.ex].eq==='body'?`${s.reps}回`:`${kg(s.kg)}kg × ${s.reps}回`;
   const nx=it.sets.findIndex(x=>!x.done);
   if(nx>=0){ui.cur=nx;ui.restEnd=Date.now()+restSec(it)*1000;toast(`記録：${label}`,true);}
-  else{ui.edit=false;const ni=d.items.findIndex(x=>!x.opt&&x.sets.some(y=>!y.done));
+  else{ui.edit=false;const ni=d.items.findIndex(x=>x.sets.some(y=>!y.done));
     if(ni>=0){ui.restEnd=Date.now()+restSec(d.items[ni])*1000;toast(`記録：${label}　この種目は完了`,true);}
-    else{ui.restEnd=0;toast(it.opt?'おつかれさまでした':'今日のメニュー完了',true);}}
+    else{ui.restEnd=0;toast('全種目できました。一覧の「終える」で締めくくれます',true);}}
 }
 /* ===== 操作 ===== */
 let tt;function toast(m,canUndo){const t=$('#toast');t.innerHTML=esc(m)+(canUndo&&UNDO?'<button class="undo" data-act="undo">取り消す</button>':'');t.hidden=false;placeToast();clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,canUndo?4000:1800);}
 function placeToast(){const dk=$('#dock'),t=$('#toast');const nav=$('nav').offsetHeight;t.style.bottom=(nav+(dk?dk.offsetHeight:0)+10)+'px';}
+function updPill(){
+  const g=$('#gt');if(!g)return;const d=D(),now=Date.now();
+  const inFocus=ui.tab==='today'&&ui.focus!==null;
+  const parts=[];
+  if(ui.hold){const n=holdNow();if(n&&n.ph!=='end')parts.push(`<span class="r">${PHL[n.ph]||'キープ'} ${Math.floor(n.t)}秒</span>`);}
+  else if(ui.restEnd>now)parts.push(`<span class="r">休憩 ${mmss((ui.restEnd-now)/1000)}</span>`);
+  else if(ui.restEnd&&now-ui.restEnd<15000)parts.push(`<span class="r">休憩おわり</span>`);
+  const bbLeftSets=d.items?d.items.filter(isBB).some(x=>x.sets.some(y=>!y.done)):false;
+  if(d.bbStart&&!d.finished&&bbLeftSets){const l=bbLeft();parts.push(`<span class="${l<240?'r':'g'}">バーベル ${l>0?mmss(l):'時間'}</span>`);}
+  if(inFocus||!parts.length){g.hidden=true;return;}
+  g.innerHTML=parts.join('<i></i>');g.hidden=false;
+}
+setInterval(updPill,500);
 setInterval(()=>{
   const b=$('#bbt');if(b){const l=bbLeft();b.textContent=l>0?`バーベル枠 残り ${mmss(l)}`:'バーベル枠 時間です';b.classList.toggle('late',l<240);}
-  const ep=$('#elap');if(ep&&D().t0){const m=Math.floor((Date.now()-D().t0)/60000);ep.textContent=`開始から ${m}分 ／ 目安 ${estMin(D().mode,D().level,false)}分（上限60分）`;}
+  const ep=$('#elap');if(ep&&D().t0){const m=Math.floor((Date.now()-D().t0)/60000);ep.textContent=`開始から ${m}分 ／ 目安 ${estMin(D().mode,D().addedBy[D().mode])}分（上限60分）`;}
 },1000);
 setInterval(()=>{if(ui.hold)holdTick();},200);
 setInterval(()=>{if(ui.restEnd&&!ui.restBeeped&&Date.now()>=ui.restEnd){ui.restBeeped=true;beep(988,180,2);}const el=$('#rest');if(!el)return;const s=Math.ceil((ui.restEnd-Date.now())/1000);if(s<=0){el.textContent='休憩おわり';return;}el.textContent=`休憩 ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;},250);
 function firstUndone(it){const k=it.sets.findIndex(s=>!s.done);return k<0?0:k;}
-function openFocus(i){ui.focus=i;ui.cur=firstUndone(D().items[i]);ui.tips=false;ui.edit=false;}
+function openFocus(i){const d=D();if(d.items[i])d.lastEx=d.items[i].slot;save();ui.focus=i;ui.cur=firstUndone(D().items[i]);ui.tips=false;ui.edit=false;}
 
 document.addEventListener('click',e=>{
   const tb=e.target.closest('[data-tab]');
@@ -915,17 +982,25 @@ document.addEventListener('click',e=>{
   const a=el.dataset.act,d=D();
   const it=ui.focus!==null?d.items[ui.focus]:null,s=it?it.sets[ui.cur]:null;
   switch(a){
-    case 'mode': DB.draft=buildDraft(el.dataset.k,d.level||'min',d);save();break;
-    case 'level': DB.draft=buildDraft(d.mode,el.dataset.k,d);save();break;
+    case 'mode': DB.draft=buildDraft(el.dataset.k,d);save();break;
+    case 'addex': {const a=d.addedBy[d.mode]||(d.addedBy[d.mode]=[]);if(!a.includes(el.dataset.k))a.push(el.dataset.k);
+      DB.draft=buildDraft(d.mode,d);d.finished=false;save();const x=ADDS[d.mode].find(y=>y[0]===el.dataset.k);toast(`＋ ${EX[DB.draft.items.find(i=>i.slot===el.dataset.k).ex].name}（約${Math.round(itemMin(x[0],x[1]))}分）`);break;}
+    case 'addfull': {const a=d.addedBy[d.mode]||(d.addedBy[d.mode]=[]);FULLADD[d.mode].forEach(k=>{if(!a.includes(k))a.push(k);});DB.draft=buildDraft(d.mode,d);d.finished=false;save();toast('フルの種目を追加しました');break;}
+    case 'rmex': {const x=d.items.find(i=>i.slot===el.dataset.k);if(x&&x.sets.some(y=>y.done)){toast('記録した種目は外せません');return;}
+      d.addedBy[d.mode]=(d.addedBy[d.mode]||[]).filter(k=>k!==el.dataset.k);DB.draft=buildDraft(d.mode,d);save();break;}
+    case 'finish': {const n=d.items.reduce((a,x)=>a+x.sets.filter(y=>y.done).length,0);if(!n){toast('まだ記録がありません');return;}
+      snap();d.finished=true;d.endAt=Date.now();ui.restEnd=0;ui.hold=null;ui.focus=null;persist();syncNow(false);toast('おつかれさまでした',true);scrollTo(0,0);break;}
+    case 'resume': d.finished=false;save();break;
     case 'warm': d.warm=!d.warm;save();break;
     case 'focus': openFocus(+el.dataset.i);scrollTo(0,0);break;
-    case 'start': {let i=d.items.findIndex(x=>!x.opt&&x.sets.some(y=>!y.done));if(i<0)i=d.items.findIndex(x=>x.sets.some(y=>!y.done));openFocus(i<0?0:i);scrollTo(0,0);break;}
+    case 'start': {let i=d.lastEx?d.items.findIndex(x=>x.slot===d.lastEx):-1;if(i<0)i=d.items.findIndex(x=>x.sets.some(y=>!y.done));openFocus(i<0?0:i);scrollTo(0,0);break;}
     case 'back': ui.focus=null;ui.hold=null;break;
     case 'tips': e.preventDefault();ui.tips=!ui.tips;break;
     case 'pick': ui.cur=+el.dataset.j;ui.edit=true;break;
     case 'swapto': case 'swap': {snap();const x=d.items[+el.dataset.i];const n=el.dataset.ex||nextOpt(x);x.ex=n;x.tgt=targetFor(x.slot,n);x.sets.forEach(y=>{y.kg=x.tgt.kg;y.reps=x.tgt.reps;});
       DB.choice[x.slot]=n;save();toast(`${EX[n].name}：${EX[n].eq==='body'?'':kg(x.tgt.kg)+'kg × '}${x.tgt.reps}回`,true);break;}
-    case 'kg': { const e2=EX[it.ex];const v=snap2(it.ex,s.kg+(+el.dataset.d)*e2.step);
+    case 'kg': { const e2=EX[it.ex],L=ladOf(it.ex);const v=L?ladStep(L,s.kg,+el.dataset.d):snap2(it.ex,s.kg+(+el.dataset.d)*e2.step);
+      if(L&&CONFIRMED[it.ex]&&v>CONFIRMED[it.ex]&&s.kg<=CONFIRMED[it.ex])toast(`${CONFIRMED[it.ex]}kgより上は未確認の重さです`);
       // 変更はこのセットと、まだやっていない後のセットにも反映
       it.sets.forEach((x,k)=>{if(k===ui.cur||(k>ui.cur&&!x.done))x.kg=v;});break;}
     case 'rep': s.reps=Math.max(0,s.reps+(+el.dataset.d));break;
@@ -939,6 +1014,7 @@ document.addEventListener('click',e=>{
     case 'next': if(ui.focus<d.items.length-1){slideTo(ui.focus+1,-1);}return;
     case 'prev': if(ui.focus>0){slideTo(ui.focus-1,1);}return;
     case 'undo': undo();return;
+    case 'gtap': {const i=d.lastEx?d.items.findIndex(x=>x.slot===d.lastEx):-1;ui.tab='today';if(i>=0){ui.focus=i;ui.cur=firstUndone(d.items[i]);}render();scrollTo(0,0);return;}
     case 'ctype': d.cardio.type=el.dataset.k;if(NOKM[el.dataset.k])d.cardio.km=0;else if(!d.cardio.km)d.cardio.km=5;break;
     case 'cmin': d.cardio.min=Math.max(5,d.cardio.min+(+el.dataset.d));break;
     case 'ckm': d.cardio.km=Math.max(0,Math.round((d.cardio.km+(+el.dataset.d))*10)/10);break;
@@ -964,8 +1040,8 @@ document.addEventListener('click',e=>{
       navigator.clipboard.writeText(v).then(()=>toast('コピーしました')).catch(()=>{const i=$('#s-token');i.focus();i.select();toast('選択しました。長押しでコピーしてください');});return;}
     case 'pull': if(!ui.pull){ui.pull=true;break;}ui.pull=false;if(!canSync()){toast('URLと合言葉を入れてください');break;}toast('読み込み中…');pullAll();return;
     case 'wipe': if(!ui.wipe){ui.wipe=true;break;} ui.wipe=false;
-      DB.sessions=[];DB.cardio=[];DB.body=[];DB.choice={};DB.dels={s:[],c:[]};DB.draft=buildDraft(WEEK[dow].m==='rest'?'gym':WEEK[dow].m,'min',null);save();ui.focus=null;toast('記録を消しました');break;
-    case 'reset': {const keep=DB.settings;DB=seed();DB.settings={...DB.settings,gasUrl:keep.gasUrl,token:keep.token};DB.dels={s:[],c:[]};DB.sync={};}DB.draft=buildDraft(WEEK[dow].m==='rest'?'gym':WEEK[dow].m,'min',null);save();ui.focus=null;toast('サンプルデータに戻しました');break;
+      DB.sessions=[];DB.cardio=[];DB.body=[];DB.choice={};DB.dels={s:[],c:[]};DB.draft=buildDraft(WEEK[dow].m==='rest'?'gym':WEEK[dow].m,null);save();ui.focus=null;toast('記録を消しました');break;
+    case 'reset': {const keep=DB.settings;DB=seed();DB.settings={...DB.settings,gasUrl:keep.gasUrl,token:keep.token};DB.dels={s:[],c:[]};DB.sync={};}DB.draft=buildDraft(WEEK[dow].m==='rest'?'gym':WEEK[dow].m,null);save();ui.focus=null;toast('サンプルデータに戻しました');break;
     default: return;
   }
   render();
