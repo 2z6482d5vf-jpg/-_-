@@ -165,7 +165,7 @@ h1{font-size:26px;margin:0;font-weight:700;text-wrap:balance}
 .cd.sun .dn{color:#C0392B}.cd.sat .dn{color:var(--acc)}
 .cd.today{background:var(--acc-soft)}
 .cd.sel{outline:2.5px solid var(--acc);outline-offset:-2px}
-.cd.fut .dn,.cd.fut .ci{opacity:.35}
+.cd.fut .dn{opacity:.4}
 .cd{position:relative}
 .cwx{position:absolute;top:2px;right:3px;width:13px;height:13px;display:grid}
 .cwx svg{width:13px;height:13px}
@@ -202,6 +202,22 @@ h1{font-size:26px;margin:0;font-weight:700;text-wrap:balance}
 .vid small{font-size:12px;color:var(--mute)}
 .vid .ar2{margin-left:auto;color:var(--acc);font-size:22px}
 .hcl{padding:12px 14px;font-weight:700;color:var(--acc);font-size:15px;text-align:left;width:100%}
+.ci i.plan{opacity:.55}
+.calk i.plan{opacity:.45}
+.w-rainok{color:var(--acc)}
+.kbtns.four{grid-template-columns:repeat(4,1fr);gap:6px}
+.kbtns.four .kb{padding:8px 2px}
+.kbtns.four .kb i svg{width:26px;height:26px}
+.hrs{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.hr{display:grid;justify-items:center;gap:1px;padding:4px 0;border-radius:8px;border:1.5px solid transparent;font-size:11px;color:var(--sub)}
+.hr i svg{width:18px;height:18px}
+.hr.act{border-color:var(--line);background:var(--bg)}
+.hr.ok{border-color:var(--ok);background:var(--ok-soft)}
+.sheet .rec{padding:0}
+.restbox{padding:12px 14px;display:grid;gap:8px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rb{padding:14px 8px;border:1.5px solid var(--line);border-radius:12px;text-align:center;font-weight:700;background:var(--bg)}
+.rb.on{border-color:var(--acc);background:var(--acc-soft);color:var(--acc)}
 .coach{display:flex;gap:10px;align-items:flex-start;background:var(--acc-soft);border-radius:14px;padding:12px 14px;font-size:15px}
 .coach b{flex:none;background:var(--acc);color:var(--acc-ink);border-radius:8px;padding:1px 8px;font-size:13px;margin-top:1px}
 .dots{display:flex;gap:4px}
@@ -336,9 +352,10 @@ const daysAgo=s=>Math.round((tOf(TODAY)-tOf(s))/864e5);
 
 /* ===== バージョン =====
    アプリを直したら APP_VERSION と CHANGES を更新する。GAS_NEED＝このアプリが必要とするGASの版 */
-const APP_VERSION='1.9.1';
+const APP_VERSION='2.0';
 const GAS_LATEST=3,GAS_NEED=2;
 const CHANGES=[
+  ['2.0','2026-12-09','雨の日でも降らない時間帯を案内、カレンダーの日付で時間ごとの天気、1週間先までのおすすめ予定、休息メニュー（筋肉痛・脚の疲労・体調不良・その他）',''],
   ['1.9.1','2026-12-07','家で有酸素の2本目の動画名を表示',''],
   ['1.9','2026-12-07','カレンダーに天気（活動する時間帯）、有酸素に「家で有酸素」と動画2本へのリンク',''],
   ['1.8','2026-12-07','今日のおすすめに天気（戸塚安行駅付近・活動する時間帯の雨）を反映。雨の多い週は晴れの日にジム・有酸素を優先',''],
@@ -595,40 +612,14 @@ function targetFor(slot,id){
 /* ===== 有酸素：週（月曜はじまり）の回数 ===== */
 function weekStart(s){const t=new Date(tOf(s));t.setDate(t.getDate()-t.getDay());return iso(t);}
 /* その日に何をやったか（詳しい記録・チェックだけの記録の両方） */
+/* その日に何をやったか（詳しい記録・チェックだけの記録の両方）。休息は別に持つ */
+const RESTR={sore:'筋肉痛',legs:'脚の疲労',sick:'体調不良',other:'その他'};
+function restOf(date){const r=DB.sessions.find(x=>x.date===date&&x.mode==='rest');return r?(r.reason||((r.items[0]||{}).ex||'').split(':')[1]||'other'):null;}
 function dayDone(date){
-  const ss=DB.sessions.filter(x=>x.date===date&&!x.sample||x.date===date&&x.sample);
-  return {gym:ss.some(x=>x.mode==='gym'),home:ss.some(x=>x.mode==='home'),cardio:DB.cardio.some(c=>c.date===date)};
+  const ss=DB.sessions.filter(x=>x.date===date);
+  return {gym:ss.some(x=>x.mode==='gym'),home:ss.some(x=>x.mode==='home'),cardio:DB.cardio.some(c=>c.date===date),rest:!!restOf(date)};
 }
 function addDays(s,n){const t=new Date(tOf(s));t.setDate(t.getDate()+n);return iso(t);}
-/* 今日のおすすめ：前日までの記録から、トレーナーの考え方で1つ選ぶ
-   ・3日続けて動いたら休む　・筋トレの翌日は筋トレをしない（回復に48時間）
-   ・ジムは4日以上あいたら優先　・有酸素は週の目標回数に届くように　・筋トレが3日以上あいたら自宅 */
-function recCtx(){
-  const yest=addDays(TODAY,-1),dy=dayDone(yest),goal=DB.settings.runGoal||2;
-  const since=k=>{for(let i=1;i<=60;i++){if(dayDone(addDays(TODAY,-i))[k])return i;}return 99;};
-  const sGym=since('gym'),sHome=since('home'),sStr=Math.min(sGym,sHome),sAny=Math.min(sStr,since('cardio'));
-  let streak=0;for(let i=1;i<=7;i++){const x=dayDone(addDays(TODAY,-i));if(x.gym||x.home||x.cardio)streak++;else break;}
-  const runs=weekRuns(0).filter(c=>c.date<TODAY).length;
-  return {dy,goal,sGym,sHome,sStr,sAny,streak,runs};
-}
-function baseRecommend(){
-  const yest=addDays(TODAY,-1),dy=dayDone(yest),goal=DB.settings.runGoal||2;
-  const since=k=>{for(let i=1;i<=60;i++){if(dayDone(addDays(TODAY,-i))[k])return i;}return 99;};
-  const sGym=since('gym'),sHome=since('home'),sStr=Math.min(sGym,sHome),sAny=Math.min(sStr,since('cardio'));
-  let streak=0;for(let i=1;i<=7;i++){const x=dayDone(addDays(TODAY,-i));if(x.gym||x.home||x.cardio)streak++;else break;}
-  const runs=weekRuns(0).filter(c=>c.date<TODAY).length,daysLeft=7-new Date(tOf(TODAY)).getDay();
-  if(sAny>=14) return {k:'gym',why:`${sAny>=99?'しばらく':sAny+'日'}記録がありません。休み明けなので、ジムのミニマムを軽めの重さで`};
-  if(streak>=3) return {k:'rest',why:`${streak}日続けて動きました。今日は休んで回復を`};
-  if(dy.gym||dy.home){
-    if(runs<goal&&!dy.cardio) return {k:'cardio',why:'昨日は筋トレ。今日は筋肉を休めて、有酸素を軽めに'};
-    return {k:'rest',why:'昨日は筋トレ。回復には48時間ほどかかるので今日は休息'};
-  }
-  if(sGym>=4) return {k:'gym',why:sGym>=99?'ジムの記録がまだありません':`ジムから${sGym}日あいています`};
-  if(runs<goal&&(goal-runs)>=Math.ceil(daysLeft/2)) return {k:'cardio',why:`今週の有酸素は${runs}/${goal}回。今週のうちに届くように`};
-  if(runs<goal&&!dy.cardio) return {k:'cardio',why:`今週の有酸素は${runs}/${goal}回`};
-  if(sStr>=3) return {k:'home',why:`筋トレから${sStr}日あいています。自宅で軽く`};
-  return {k:'rest',why:'今週は順調です。今日は休息でOK'};
-}
 const RECL={gym:'ジム',home:'自宅',cardio:'有酸素',rest:'休息'};
 /* ===== 天気（Open-Meteo。登録不要・無料） =====
    場所：埼玉県川口市戸塚南1丁目（戸塚安行駅付近）。活動する時間帯（平日17〜21時など）に雨が降るかを見る */
@@ -638,51 +629,96 @@ async function loadWx(force){
   if(wxLoading)return;if(!force&&DB.wx&&Date.now()-DB.wx.at<3600e3)return;
   wxLoading=true;
   try{
-    const u=`https://api.open-meteo.com/v1/forecast?latitude=${WXLOC.lat}&longitude=${WXLOC.lon}&hourly=precipitation_probability,precipitation,weather_code&timezone=Asia%2FTokyo&past_days=7&forecast_days=8`;
+    const u=`https://api.open-meteo.com/v1/forecast?latitude=${WXLOC.lat}&longitude=${WXLOC.lon}&hourly=precipitation_probability,precipitation,weather_code&timezone=Asia%2FTokyo&past_days=7&forecast_days=9`;
     const r=await fetch(u,{cache:'no-store'});const j=await r.json();if(!j.hourly)throw 0;
     DB.wx={at:Date.now(),t:j.hourly.time,p:j.hourly.precipitation_probability,mm:j.hourly.precipitation,c:j.hourly.weather_code};ui.wxErr=false;save();
   }catch(e){ui.wxErr=true;}
-  finally{wxLoading=false;if(ui.tab==='today'&&ui.focus===null||ui.tab==='set')render();}
+  finally{wxLoading=false;if(ui.tab==='today'&&ui.focus===null||ui.tab==='set'||ui.tab==='log')render();}
 }
 function actHours(date){const wd=new Date(tOf(date)).getDay(),st=DB.settings;return (wd===0||wd===6)?[st.weFrom,st.weTo]:[st.wdFrom,st.wdTo];}
-/* その日の活動時間帯の天気。雨：降水1mm以上 か 降水確率60%以上。強い雨：5mm以上 */
+/* 1時間ごとの天気 */
+function hourWx(date,h){const W=DB.wx;if(!W||!W.t)return null;const key=date+'T'+String(h).padStart(2,'0')+':00',i=W.t.indexOf(key);if(i<0)return null;
+  const p=W.p[i]||0,mm=W.mm[i]||0,c=W.c[i]||0;return {h,p,mm,c,wet:mm>=0.3||p>=50,kind:(mm>=0.3||p>=50)?'rain':c>=2?'cloud':'sun'};}
+/* その日の活動時間帯の天気。雨：降水1mm以上 か 降水確率60%以上。強い雨：5mm以上
+   雨の日でも、続けて1時間以上降らない時間があれば slot に入れる（その時間ならできるかも） */
 function dayWx(date){
-  const W=DB.wx;if(!W||!W.t)return null;const [a,b]=actHours(date);let p=0,mm=0,c=0,n=0;
-  W.t.forEach((t,i)=>{if(t.slice(0,10)!==date)return;const h=+t.slice(11,13);if(h<a||h>=b)return;n++;p=Math.max(p,W.p[i]||0);mm+=W.mm[i]||0;c=Math.max(c,W.c[i]||0);});
+  const W=DB.wx;if(!W||!W.t)return null;const [a,b]=actHours(date);let p=0,mm=0,c=0,n=0,run=null,best=null;
+  for(let h=a;h<b;h++){const x=hourWx(date,h);if(!x){run=null;continue;}n++;p=Math.max(p,x.p);mm+=x.mm;c=Math.max(c,x.c);
+    if(!x.wet){run=run?{s:run.s,e:h+1}:{s:h,e:h+1};if(!best||run.e-run.s>best.e-best.s)best={...run};}else run=null;}
   if(!n)return null;mm=Math.round(mm*10)/10;
-  const rainy=mm>=1||p>=60,heavy=mm>=5;
+  const rainy=mm>=1||p>=60,heavy=mm>=5,slot=rainy&&best&&best.e-best.s>=1?{s:best.s,e:best.e,len:best.e-best.s}:null;
   const label=heavy?'雨（強め）':rainy?(mm>=1?'雨':'雨の可能性'):c>=45&&c<=48?'霧':c>=2?'くもり':'晴れ';
-  return {date,p,mm,rainy,heavy,label,a,b};
+  return {date,p,mm,rainy,heavy,label,a,b,slot,wet:rainy&&!slot};
 }
 const wdName=d=>WD[new Date(tOf(d)).getDay()]+'曜';
-function recommend(){
-  const r=baseRecommend(),w=dayWx(TODAY);
+/* ===== おすすめ（日付と、それまでの予定を渡すと、その日のおすすめを返す） =====
+   ・3日続けて動いたら休む　・筋トレの翌日は筋トレをしない（回復に48時間）
+   ・ジムは4日以上あいたら優先　・有酸素は週の目標回数に届くように　・筋トレが3日以上あいたら自宅
+   ・前日に「筋肉痛・脚の疲労・体調不良」で休んだら、その分を考える
+   ・天気：活動時間帯が雨なら晴れる日に回す。雨の多い週は晴れの日にジム・有酸素を優先。雨でも降らない時間があれば案内 */
+function doneAt(date,plan){const x=dayDone(date),k=plan[date];if(k&&k!=='rest')x[k]=true;return x;}
+function ctxAt(D,plan){
+  const dy=doneAt(addDays(D,-1),plan),goal=DB.settings.runGoal||2;
+  const since=k=>{for(let i=1;i<=60;i++){if(doneAt(addDays(D,-i),plan)[k])return i;}return 99;};
+  const sGym=since('gym'),sHome=since('home'),sStr=Math.min(sGym,sHome),sAny=Math.min(sStr,since('cardio'));
+  let streak=0;for(let i=1;i<=7;i++){const x=doneAt(addDays(D,-i),plan);if(x.gym||x.home||x.cardio)streak++;else break;}
+  const ws=weekStart(D);let runs=0;for(let i=0;i<7;i++){const t=addDays(ws,i);if(t<D&&doneAt(t,plan).cardio)runs++;}
+  const daysLeft=7-new Date(tOf(D)).getDay(),yRest=restOf(addDays(D,-1));
+  return {dy,goal,sGym,sHome,sStr,sAny,streak,runs,daysLeft,yRest};
+}
+function baseAt(D,plan){
+  const c=ctxAt(D,plan),{dy,goal,sGym,sStr,sAny,streak,runs,daysLeft,yRest}=c;
+  if(yRest==='sick') return {k:'rest',why:'昨日は体調不良で休息。戻るまでは無理せず、戻ったら軽めから'};
+  if(sAny>=14) return {k:'gym',why:`${sAny>=99?'しばらく':sAny+'日'}記録がありません。休み明けなので、ジムのミニマムを軽めの重さで`};
+  if(streak>=3) return {k:'rest',why:`${streak}日続けて動きました。休んで回復を`};
+  if(yRest==='legs') return runs<goal?{k:'cardio',why:'昨日は脚の疲労で休息。残っていればウォーキングやバイクで軽く'}:{k:'rest',why:'昨日は脚の疲労で休息。もう1日休んでもOK'};
+  if(dy.gym||dy.home){
+    if(runs<goal&&!dy.cardio) return {k:'cardio',why:'前日は筋トレ。筋肉を休めて、有酸素を軽めに'};
+    return {k:'rest',why:'前日は筋トレ。回復には48時間ほどかかるので休息'};
+  }
+  if(yRest==='sore'&&sGym<7) return runs<goal?{k:'cardio',why:'昨日は筋肉痛で休息。筋トレはもう少し待って、有酸素を軽めに'}:{k:'rest',why:'昨日は筋肉痛で休息。痛みが残っていればもう1日休息'};
+  if(sGym>=4) return {k:'gym',why:sGym>=99?'ジムの記録がまだありません':`ジムから${sGym}日あいています`};
+  if(runs<goal&&(goal-runs)>=Math.ceil(daysLeft/2)) return {k:'cardio',why:`今週の有酸素は${runs}/${goal}回。今週のうちに届くように`};
+  if(runs<goal&&!dy.cardio) return {k:'cardio',why:`今週の有酸素は${runs}/${goal}回`};
+  if(sStr>=3) return {k:'home',why:`筋トレから${sStr}日あいています。自宅で軽く`};
+  return {k:'rest',why:'今週は順調です。休息でOK'};
+}
+function recommendAt(D,plan){
+  const r=baseAt(D,plan),w=dayWx(D);
   if(!w) return r;
   r.wx=w;
-  const c=recCtx(),ws=weekStart(TODAY);
+  const c=ctxAt(D,plan),ws=weekStart(D);
   const week=[...Array(7)].map((_,i)=>dayWx(addDays(ws,i))).filter(Boolean);
-  const rainyN=week.filter(x=>x.rainy).length;
-  const later=week.filter(x=>x.date>TODAY),dryLater=later.filter(x=>!x.rainy);
-  const next6=[...Array(6)].map((_,i)=>dayWx(addDays(TODAY,i+1))).filter(Boolean),nextDry=next6.find(x=>!x.rainy);
+  const rainyN=week.filter(x=>x.wet).length;
+  const later=week.filter(x=>x.date>D),dryLater=later.filter(x=>!x.wet);
+  const next6=[...Array(6)].map((_,i)=>dayWx(addDays(D,i+1))).filter(Boolean),nextDry=next6.find(x=>!x.wet);
   const rainyWeek=rainyN>=3||(later.length>0&&dryLater.length===0);
-  const strOK=!c.dy.gym&&!c.dy.home&&c.streak<3;
+  const strOK=!c.dy.gym&&!c.dy.home&&c.streak<3&&c.yRest!=='sick';
+  const slotNote=w.slot?`雨の予報だけど${w.slot.s}〜${w.slot.e}時は降らなさそう。その時間ならできるかも`:'';
   if(r.k==='gym'||r.k==='cardio'){
-    if(!w.rainy){ if(rainyWeek) r.why+=`。今週は雨が多いので、晴れている今日のうちに`; return r; }
-    // 今日は雨。ほかに晴れる日があればそちらへ回す
+    if(!w.wet){ if(w.slot) r.why=`${slotNote}。${r.why}`; else if(rainyWeek) r.why+=`。今週は雨が多いので、晴れているうちに`; return r; }
     const canMove=r.k==='cardio'?dryLater.length>0:!!nextDry;
     if(canMove&&c.sAny<14){
       const d=r.k==='cardio'?dryLater[0]:nextDry,alt=c.sStr>=3&&strOK?'home':'rest';
-      return {k:alt,wx:w,why:`今日は${w.a}〜${w.b}時に${w.label}の予報。${wdName(d.date)}が晴れそうなので${RECL[r.k]}はそちらで。今日は${alt==='home'?'自宅で筋トレ':'休息'}`};
+      return {k:alt,wx:w,why:`${w.a}〜${w.b}時は${w.label}の予報。${wdName(d.date)}が晴れそうなので${RECL[r.k]}はそちらで。${alt==='home'?'自宅で筋トレ':'休息'}に`};
     }
-    if(w.heavy){const alt=c.sStr>=3&&strOK?'home':'rest';return {k:alt,wx:w,why:`雨が強い予報（${w.mm}mm）。今日は無理せず${alt==='home'?'自宅で筋トレ':'休息'}`};}
+    if(w.heavy){const alt=c.sStr>=3&&strOK?'home':'rest';return {k:alt,wx:w,why:`雨が強い予報（${w.mm}mm）。無理せず${alt==='home'?'自宅で筋トレ':'休息'}`};}
     r.why=`雨だけど、今週は晴れる日が少ないので多少無理にでも${RECL[r.k]}へ。${r.why}`;return r;
   }
-  // 自宅・休息の日でも、雨の多い週に晴れたら外のトレーニングを優先
-  if(!w.rainy&&rainyWeek&&c.streak<3){
-    if(c.runs<c.goal&&!c.dy.cardio) return {k:'cardio',wx:w,why:`今週は雨が多いので、晴れている今日に有酸素を（今週${c.runs}/${c.goal}回）`};
-    if(c.sGym>=3&&strOK) return {k:'gym',wx:w,why:`今週は雨が多いので、晴れている今日にジムへ（${c.sGym}日あいています）`};
+  if(!w.wet&&rainyWeek&&c.streak<3&&!c.yRest){
+    if(c.runs<c.goal&&!c.dy.cardio) return {k:'cardio',wx:w,why:`${w.slot?slotNote+'。':''}今週は雨が多いので、降らないうちに有酸素を（今週${c.runs}/${c.goal}回）`};
+    if(c.sGym>=3&&strOK) return {k:'gym',wx:w,why:`${w.slot?slotNote+'。':''}今週は雨が多いので、降らないうちにジムへ（${c.sGym}日あいています）`};
   }
   return r;
+}
+function recommend(){return recommendAt(TODAY,{});}
+/* 1週間先までのおすすめ予定：おすすめどおりに動いたと仮定して1日ずつ決めていく */
+function planWeek(){
+  const plan={},out={};
+  for(let i=0;i<8;i++){const D=addDays(TODAY,i),dd=dayDone(D);
+    if(i===0&&(dd.gym||dd.home||dd.cardio||dd.rest)){continue;}
+    const r=recommendAt(D,plan);plan[D]=r.k;out[D]=r;}
+  return out;
 }
 function weekRuns(off=0){const t=new Date(tOf(weekStart(TODAY)));t.setDate(t.getDate()-7*off);const w=iso(t);return DB.cardio.filter(c=>weekStart(c.date)===w);}
 /* ===== 時間の見積もり（実測：バーベル3種目×3セット＝20分 → 1セット約2.2分） ===== */
@@ -728,14 +764,14 @@ function buildDraft(mode,prev){
   return d;
 }
 if(!DB.draft||DB.draft.date!==TODAY){
-  const m=recommend().k;DB.draft=buildDraft(m==='rest'?'gym':m,null);
+  const m=recommend().k;DB.draft=buildDraft(m,null);
 }else if(!DB.draft.addedBy){DB.draft.addedBy={gym:[],home:[]};}
 if(DB.draft.store&&DB.draft.store[DB.draft.mode]) DB.draft.items=DB.draft.store[DB.draft.mode];
 const ui={tab:'today',focus:null,cur:0,tips:false,open:null,restEnd:0};
 const D=()=>DB.draft;
 
 function persist(){
-  const d=D();if(d.mode==='cardio')return;
+  const d=D();if(d.mode==='cardio'||d.mode==='rest')return;
   const id='t'+d.date+d.mode;
   const had=DB.sessions.some(s=>s.id===id);
   DB.sessions=DB.sessions.filter(s=>s.id!==id);
@@ -768,8 +804,8 @@ async function syncNow(manual){
   syncing=true;
   try{
     const j=await gas({action:'push',
-      sessions:ss.map(x=>({id:x.id,date:x.date,mode:x.mode,modeName:(MENUS[x.mode]||{}).name||x.mode,level:x.level,rev:x.rev,
-        items:x.items.map(i=>({ex:i.ex,name:i.ex==='quick'?'（チェックのみ）':(EX[i.ex]||{}).name||i.ex,target:i.target,sets:i.sets}))})),
+      sessions:ss.map(x=>({id:x.id,date:x.date,mode:x.mode,modeName:x.mode==='rest'?'休息':(MENUS[x.mode]||{}).name||x.mode,level:x.level,rev:x.rev,
+        items:x.items.map(i=>({ex:i.ex,name:i.ex==='quick'?'（チェックのみ）':String(i.ex).startsWith('rest:')?'休息：'+(RESTR[i.ex.split(':')[1]]||'その他'):(EX[i.ex]||{}).name||i.ex,target:i.target,sets:i.sets}))})),
       cardio:cs.map(x=>({id:x.id,date:x.date,type:x.type,typeName:(CTYPES.find(t=>t[0]===x.type)||[0,x.type])[1],min:x.min,km:x.km||0,hr:x.hr||0,rev:x.rev})),
       body:bs.map(x=>({id:x.id,date:x.date,w:x.w,f:x.f,rev:x.rev})),
       dels:dl});
@@ -789,7 +825,7 @@ async function pullAll(){
     j.sessions.forEach(r=>{const x=DB.sessions.find(y=>y.id===r.id);if(x&&!x.synced)return;
       DB.sessions=DB.sessions.filter(y=>y.id!==r.id);
       r.items.forEach(i=>{i.slot=Object.keys(SLOTS).find(k=>SLOTS[k].opts.includes(i.ex))||i.ex;});
-      DB.sessions.push({...r,quick:r.items.every(i=>i.ex==='quick')||undefined,synced:true,rev:0});n++;});
+      DB.sessions.push({...r,quick:r.items.every(i=>i.ex==='quick')||undefined,reason:r.mode==='rest'?((r.items[0]||{}).ex||'').split(':')[1]:undefined,synced:true,rev:0});n++;});
     j.cardio.forEach(r=>{const x=DB.cardio.find(y=>y.id===r.id);if(x&&!x.synced)return;DB.cardio=DB.cardio.filter(y=>y.id!==r.id);DB.cardio.push({...r,synced:true,rev:0});n++;});
     (j.body||[]).forEach(r=>{const x=DB.body.find(y=>y.id===r.id);if(x&&!x.synced)return;DB.body=DB.body.filter(y=>y.id!==r.id);DB.body.push({...r,synced:true,rev:0});n++;});
     DB.sessions=DB.sessions.filter(x=>!x.sample);DB.cardio=DB.cardio.filter(x=>!x.sample);DB.body=DB.body.filter(x=>!x.sample);
@@ -830,12 +866,15 @@ function noteChip(t){
 function vToday(){
   const d=D(),w=WEEK[dow];
   let h=`<div><div class="date">${mdw(TODAY)}</div><h1>今日のトレーニング</h1></div>`;
-  const rc=recommend();
-  h+=`<div class="rec card"><span class="rec-i k-${rc.k}">${KICON[rc.k]}</span><span class="rec-t"><small>今日のおすすめ</small><b>${RECL[rc.k]}</b><span>${esc(rc.why)}</span>${rc.wx?`<em class="wxl ${rc.wx.rainy?'rain':''}">天気（${rc.wx.a}〜${rc.wx.b}時）：${rc.wx.label}　降水確率${rc.wx.p}%${rc.wx.mm?`・${rc.wx.mm}mm`:''}</em>`:''}</span>${rc.k!=='rest'&&d.mode!==rc.k?`<button class="mini" data-act="mode" data-k="${rc.k}">これにする</button>`:''}</div>`;
-  if(rc.wx&&rc.wx.rainy&&(rc.k==='rest'||rc.k==='home')&&weekRuns(0).filter(c=>c.date<TODAY).length<(DB.settings.runGoal||2)) h+=`<button class="card hcl" data-act="gohomecardio">雨でも有酸素をやるなら：家で有酸素（動画） ›</button>`;
-  if(d.mode!=='cardio'){const c=coach(d);if(c)h+=`<div class="coach"><b>コーチ</b><span>${esc(c)}</span></div>`;}
-  h+=`<div class="seg">${[['gym','ジム'],['home','自宅'],['cardio','有酸素']].map(([k,l])=>`<button class="${d.mode===k?'on':''}" data-act="mode" data-k="${k}">${l}</button>`).join('')}</div>`;
+  let rc=recommend();
+  {const tr=restOf(TODAY),dd=dayDone(TODAY);if(tr||dd.gym||dd.home||dd.cardio){const nx=planWeek()[addDays(TODAY,1)];
+    rc={k:tr?'rest':dd.gym?'gym':dd.home?'home':'cardio',wx:rc.wx,why:`${tr?RESTR[tr]+'で休息中':'今日の分は記録済み'}。${nx?`明日のおすすめ：${RECL[nx.k]}（${nx.why}）`:''}`};}}
+  h+=`<div class="rec card"><span class="rec-i k-${rc.k}">${KICON[rc.k]}</span><span class="rec-t"><small>今日のおすすめ</small><b>${RECL[rc.k]}</b><span>${esc(rc.why)}</span>${rc.wx?`<em class="wxl ${rc.wx.rainy?'rain':''}">天気（${rc.wx.a}〜${rc.wx.b}時）：${rc.wx.label}　降水確率${rc.wx.p}%${rc.wx.mm?`・${rc.wx.mm}mm`:''}${rc.wx.slot?`　${rc.wx.slot.s}〜${rc.wx.slot.e}時は降らなさそう`:''}</em>`:''}</span>${d.mode!==rc.k?`<button class="mini" data-act="mode" data-k="${rc.k}">これにする</button>`:''}</div>`;
+  if(rc.wx&&rc.wx.wet&&(rc.k==='rest'||rc.k==='home')&&weekRuns(0).filter(c=>c.date<TODAY).length<(DB.settings.runGoal||2)) h+=`<button class="card hcl" data-act="gohomecardio">雨でも有酸素をやるなら：家で有酸素（動画） ›</button>`;
+  if(d.mode==='gym'||d.mode==='home'){const c=coach(d);if(c)h+=`<div class="coach"><b>コーチ</b><span>${esc(c)}</span></div>`;}
+  h+=`<div class="seg">${[['gym','ジム'],['home','自宅'],['cardio','有酸素'],['rest','休息']].map(([k,l])=>`<button class="${d.mode===k?'on':''}" data-act="mode" data-k="${k}">${l}</button>`).join('')}</div>`;
   if(d.mode==='cardio') return h+vCardio();
+  if(d.mode==='rest') return h+vRest();
   const M=MENUS[d.mode],added=d.addedBy[d.mode]||[];
   if(d.finished) h+=summaryCard(d);
   h+=`<p class="why">${esc(M.min.why)}</p>`;
@@ -928,6 +967,17 @@ function vFocus(){
   return h;
 }
 
+/* ---- 休息 ---- */
+const RESTTIP={sore:['軽いストレッチや散歩はOK','たんぱく質と睡眠をしっかり','痛みが引くまで同じ部位の筋トレは休む'],
+  legs:['フォームローラーやストレッチで脚をほぐす','お風呂でゆっくり温める','次の有酸素はウォーキングやバイクで軽めに'],
+  sick:['無理せず睡眠と水分を','治ってから2〜3日は軽めのメニューで','熱があるときは運動しない'],other:['今日はしっかり休む日','明日のおすすめで再開']};
+function vRest(){
+  const r=restOf(TODAY);
+  let h=`<div class="card restbox"><b>今日は休息にする</b><span class="hint" style="padding:0">理由を選ぶと記録して、明日からのおすすめに反映します</span>
+    <div class="rgrid">${Object.entries(RESTR).map(([k,l])=>`<button class="rb ${r===k?'on':''}" data-act="restset" data-k="${k}">${l}</button>`).join('')}</div></div>`;
+  if(r) h+=`<div class="card restbox"><b>${RESTR[r]}で休息中</b><ul class="tips" style="padding:0 0 0 18px">${RESTTIP[r].map(t=>`<li>${esc(t)}</li>`).join('')}</ul><button class="mini" data-act="restclear">休息を取り消す</button></div>`;
+  return h;
+}
 /* ---- 有酸素 ---- */
 function vCardio(){
   const C=D().cardio,st=DB.settings;
@@ -987,26 +1037,42 @@ const KICON={
 const WXI={
   sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
   cloud:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M7 18.5h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.3 1.8A3.4 3.4 0 0 0 7 18.5z"/></svg>',
+  rainok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M7 14.5h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.3 1.8A3.4 3.4 0 0 0 7 14.5z"/><path d="M9 18l-1 3"/><circle cx="17" cy="19.5" r="2.6" fill="#0E8F4F" stroke="none"/></svg>',
   rain:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M7 14.5h10a4 4 0 0 0 .4-8 6 6 0 0 0-11.3 1.8A3.4 3.4 0 0 0 7 14.5z"/><path d="M8.5 18l-1 3M12.5 18l-1 3M16.5 18l-1 3"/></svg>'};
-const wxKind=w=>w.rainy?'rain':w.label==='晴れ'?'sun':'cloud';
+const wxKind=w=>w.wet?'rain':w.rainy?'rainok':w.label==='晴れ'?'sun':'cloud';
 function vCal(){
   const [y,m]=(ui.calM||TODAY.slice(0,7)).split('-').map(Number);
-  const first=new Date(y,m-1,1),start=-first.getDay(),days=new Date(y,m,0).getDate();
+  const first=new Date(y,m-1,1),start=-first.getDay(),days=new Date(y,m,0).getDate(),plan=planWeek(),lastPlan=addDays(TODAY,7);
   const cells=[];for(let i=start;i<days;i++){if(i<0){cells.push('<span></span>');continue;}
-    const dt=iso(new Date(y,m-1,i+1)),dd=dayDone(dt),fut=dt>TODAY,wd=new Date(y,m-1,i+1).getDay();
-    cells.push(`<button class="cd ${dt===TODAY?'today':''} ${fut?'fut':''} ${wd===0?'sun':wd===6?'sat':''} ${ui.calSel===dt?'sel':''}" ${fut?'disabled':''} data-act="calday" data-k="${dt}">${(()=>{const w=dayWx(dt);return w?`<span class="cwx w-${wxKind(w)}" title="${w.label}">${WXI[wxKind(w)]}</span>`:''})()}<span class="dn n">${i+1}</span><span class="ci">${['gym','home','cardio'].map(k=>dd[k]?`<i class="k-${k}">${KICON[k]}</i>`:'').join('')}</span></button>`);}
+    const dt=iso(new Date(y,m-1,i+1)),dd=dayDone(dt),fut=dt>TODAY,wd=new Date(y,m-1,i+1).getDay(),w=dayWx(dt),pl=plan[dt];
+    const done=['gym','home','cardio'].filter(k=>dd[k]).map(k=>`<i class="k-${k}">${KICON[k]}</i>`).join('')+(dd.rest?`<i class="k-rest">${KICON.rest}</i>`:'');
+    const plIc=pl&&!done?`<i class="k-${pl.k} plan">${KICON[pl.k]}</i>`:'';
+    const canTap=!fut||dt<=lastPlan;
+    cells.push(`<button class="cd ${dt===TODAY?'today':''} ${fut?'fut':''} ${wd===0?'sun':wd===6?'sat':''} ${ui.calSel===dt?'sel':''}" ${canTap?'':'disabled'} data-act="calday" data-k="${dt}">${w?`<span class="cwx w-${wxKind(w)}">${WXI[wxKind(w)]}</span>`:''}<span class="dn n">${i+1}</span><span class="ci">${done||plIc}</span></button>`);}
   const ym=`${y}年${m}月`,prev=iso(new Date(y,m-2,1)).slice(0,7),next=iso(new Date(y,m,1)).slice(0,7);
-  return `<div class="card cal"><div class="calh"><button data-act="calm" data-k="${prev}" aria-label="前の月">‹</button><b>${ym}</b><button data-act="calm" data-k="${next}" ${next>TODAY.slice(0,7)?'disabled':''} aria-label="次の月">›</button></div>
+  return `<div class="card cal"><div class="calh"><button data-act="calm" data-k="${prev}" aria-label="前の月">‹</button><b>${ym}</b><button data-act="calm" data-k="${next}" ${next>lastPlan.slice(0,7)?'disabled':''} aria-label="次の月">›</button></div>
     <div class="calg">${['日','月','火','水','木','金','土'].map((w,i)=>`<span class="cw ${i===0?'sun':i===6?'sat':''}">${w}</span>`).join('')}${cells.join('')}</div>
-    <div class="calk">${['gym','home','cardio'].map(k=>`<span><i class="k-${k}">${KICON[k]}</i>${RECL[k]}</span>`).join('')}<span class="hint" style="padding:0">右上は天気（活動する時間帯）。日付をタップで登録</span></div></div>`;
+    <div class="calk">${['gym','home','cardio','rest'].map(k=>`<span><i class="k-${k}">${KICON[k]}</i>${RECL[k]}</span>`).join('')}</div>
+    <div class="calk" style="padding-top:4px"><span><i class="k-gym plan">${KICON.gym}</i>うすい＝おすすめ予定</span><span><i class="w-rainok">${WXI.rainok}</i>雨だけど降らない時間あり</span></div></div>`;
+}
+/* 時間ごとの天気（9〜22時）。活動する時間帯を枠で囲む */
+function hourStrip(dt){
+  const [a,b]=actHours(dt),hs=[];for(let h=9;h<=22;h++){const x=hourWx(dt,h);if(x)hs.push(x);}
+  if(!hs.length)return '';
+  const w=dayWx(dt);
+  return `<div class="hrs">${hs.map(x=>`<span class="hr ${x.h>=a&&x.h<b?'act':''} ${w&&w.slot&&x.h>=w.slot.s&&x.h<w.slot.e?'ok':''}"><small class="n">${x.h}時</small><i class="w-${x.kind}">${WXI[x.kind]}</i><small class="n">${x.p}%</small></span>`).join('')}</div>
+    <p class="hint" style="padding:0;margin:0">${w?`枠＝動く時間（${a}〜${b}時）：${w.label}${w.slot?`。${w.slot.s}〜${w.slot.e}時は降らなさそう`:''}`:''}</p>`;
 }
 /* 日付をタップしたときの登録シート：アイコンを押すだけ。有酸素は時間・距離も任意で */
 function vDaySheet(){
   const dt=ui.calSel;if(!dt)return '';
   const dd=dayDone(dt),det=k=>DB.sessions.some(x=>x.date===dt&&x.mode===k&&!x.quick);
   const c=DB.cardio.find(x=>x.date===dt);
-  let h=`<div class="sheet" id="dock"><div class="dk1"><b>${mdw(dt)}</b><button class="skip" data-act="calclose">閉じる</button></div>
-    <div class="kbtns">${['gym','home','cardio'].map(k=>`<button class="kb ${dd[k]?'on':''} k-${k}" data-act="caltog" data-k="${k}" ${k!=='cardio'&&det(k)?'disabled':''}><i>${KICON[k]}</i><span>${RECL[k]}</span><small>${dd[k]?(k!=='cardio'&&det(k)?'詳しい記録あり':'やった'):'やってない'}</small></button>`).join('')}</div>`;
+  let h=`<div class="sheet" id="dock"><div class="dk1"><b>${mdw(dt)}</b><button class="skip" data-act="calclose">閉じる</button></div>`;
+  const pl=planWeek()[dt];
+  if(dt>TODAY){h+=pl?`<div class="rec"><span class="rec-i k-${pl.k}">${KICON[pl.k]}</span><span class="rec-t"><small>おすすめ予定</small><b>${RECL[pl.k]}</b><span>${esc(pl.why)}</span></span></div>`:'';return h+hourStrip(dt)+`</div>`;}
+  h+=`<div class="kbtns four">${['gym','home','cardio','rest'].map(k=>`<button class="kb ${dd[k]?'on':''} k-${k}" data-act="caltog" data-k="${k}" ${k!=='cardio'&&k!=='rest'&&det(k)?'disabled':''}><i>${KICON[k]}</i><span>${RECL[k]}</span><small>${dd[k]?(k==='rest'?RESTR[restOf(dt)]:k!=='cardio'&&det(k)?'詳しい記録':'やった'):'—'}</small></button>`).join('')}</div>`;
+  h+=hourStrip(dt);
   if(c){h+=`<details class="cdet" ${ui.calDet?'open':''}><summary data-act="caldet">有酸素の中身（任意）</summary><div class="cdg">
       <div class="types small">${CTYPES.map(([k,l])=>`<button class="${c.type===k?'on':''}" data-act="calct" data-k="${k}">${pict(k)}${l}</button>`).join('')}</div>
       <label>時間<input id="cal-min" inputmode="numeric" value="${c.min||''}" placeholder="—" data-calf="min">分</label>
@@ -1221,6 +1287,10 @@ document.addEventListener('click',e=>{
     case 'next': if(ui.focus<d.items.length-1){slideTo(ui.focus+1,-1);}return;
     case 'prev': if(ui.focus>0){slideTo(ui.focus-1,1);}return;
     case 'undo': undo();return;
+    case 'restset': {snap();const id='r'+TODAY,k=el.dataset.k;DB.sessions=DB.sessions.filter(x=>x.id!==id);
+      DB.sessions.push({id,date:TODAY,mode:'rest',level:'min',reason:k,items:[{ex:'rest:'+k,slot:'rest',target:{kg:0,reps:0,sec:0},sets:[{kg:0,reps:0,sec:0}]}],synced:false,rev:Date.now()});
+      DB.dels.s=DB.dels.s.filter(x=>x!==id);save();queueSync();toast(`休息（${RESTR[k]}）を記録しました`,true);break;}
+    case 'restclear': {snap();const id='r'+TODAY;DB.sessions=DB.sessions.filter(x=>x.id!==id);if(!DB.dels.s.includes(id))DB.dels.s.push(id);save();queueSync();toast('休息を取り消しました',true);break;}
     case 'gohomecardio': DB.draft=buildDraft('cardio',d);DB.draft.cardio.type='homecardio';DB.draft.cardio.km=0;DB.draft.cardio.min=20;save();break;
     case 'wxreload': loadWx(true);toast('天気を取得しています');return;
     case 'calm': ui.calM=el.dataset.k;ui.calSel=null;break;
@@ -1231,6 +1301,9 @@ document.addEventListener('click',e=>{
       if(k==='cardio'){const c=DB.cardio.find(x=>x.date===dt);
         if(c){DB.cardio=DB.cardio.filter(x=>x!==c);if(!c.sample&&!DB.dels.c.includes(c.id))DB.dels.c.push(c.id);}
         else{DB.cardio.push({id:'c'+dt,date:dt,type:'jog',min:0,km:0,hr:0,synced:false,rev:Date.now()});DB.dels.c=DB.dels.c.filter(x=>x!=='c'+dt);}}
+      else if(k==='rest'){const id='r'+dt,q=DB.sessions.find(x=>x.id===id);
+        if(q){DB.sessions=DB.sessions.filter(x=>x!==q);if(!DB.dels.s.includes(id))DB.dels.s.push(id);}
+        else{DB.sessions.push({id,date:dt,mode:'rest',level:'min',reason:'other',items:[{ex:'rest:other',slot:'rest',target:{kg:0,reps:0,sec:0},sets:[{kg:0,reps:0,sec:0}]}],synced:false,rev:Date.now()});DB.dels.s=DB.dels.s.filter(x=>x!==id);}}
       else{const id='q'+dt+k,q=DB.sessions.find(x=>x.id===id);
         if(q){DB.sessions=DB.sessions.filter(x=>x!==q);if(!DB.dels.s.includes(id))DB.dels.s.push(id);}
         else{DB.sessions.push({id,date:dt,mode:k,level:'min',quick:true,items:[{ex:'quick',slot:'quick',target:{kg:0,reps:0,sec:0},sets:[{kg:0,reps:0,sec:0}]}],synced:false,rev:Date.now()});DB.dels.s=DB.dels.s.filter(x=>x!==id);}}
@@ -1262,8 +1335,8 @@ document.addEventListener('click',e=>{
       navigator.clipboard.writeText(v).then(()=>toast('コピーしました')).catch(()=>{const i=$('#s-token');i.focus();i.select();toast('選択しました。長押しでコピーしてください');});return;}
     case 'pull': if(!ui.pull){ui.pull=true;break;}ui.pull=false;if(!canSync()){toast('URLと合言葉を入れてください');break;}toast('読み込み中…');pullAll();return;
     case 'wipe': if(!ui.wipe){ui.wipe=true;break;} ui.wipe=false;
-      DB.sessions=[];DB.cardio=[];DB.body=[];DB.choice={};DB.dels={s:[],c:[]};DB.draft=buildDraft(recommend().k==='rest'?'gym':recommend().k,null);save();ui.focus=null;toast('記録を消しました');break;
-    case 'reset': {const keep=DB.settings;DB=seed();DB.settings={...DB.settings,gasUrl:keep.gasUrl,token:keep.token};DB.dels={s:[],c:[]};DB.sync={};}DB.draft=buildDraft(recommend().k==='rest'?'gym':recommend().k,null);save();ui.focus=null;toast('サンプルデータに戻しました');break;
+      DB.sessions=[];DB.cardio=[];DB.body=[];DB.choice={};DB.dels={s:[],c:[]};DB.draft=buildDraft(recommend().k,null);save();ui.focus=null;toast('記録を消しました');break;
+    case 'reset': {const keep=DB.settings;DB=seed();DB.settings={...DB.settings,gasUrl:keep.gasUrl,token:keep.token};DB.dels={s:[],c:[]};DB.sync={};}DB.draft=buildDraft(recommend().k,null);save();ui.focus=null;toast('サンプルデータに戻しました');break;
     default: return;
   }
   render();
